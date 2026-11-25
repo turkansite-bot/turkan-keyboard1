@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Türkan</string>
+    <string name="ime_name">Türkan Klaviatura</string>
+    <string name="subtype_az">Azərbaycan türkcəsi</string>
+</resources>
