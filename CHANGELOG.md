@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0 — Speed, clipboard, emoji, every phone, better Arabic → Latin
+- Speed: keys fire on finger-down; no blocking editor reads per keystroke (current word tracked locally, re-read only after the cursor moved); suggestions computed on a background thread after a 40 ms pause; shift updates labels in place; every layer is built once and cached; backspace uses a DEL key event.
+- Typing helpers: Shift double-tap = Caps Lock, auto-capitalisation (when the field asks for it), double space = ". ", swipe on the space bar moves the cursor; space bar shows the current layout name.
+- Clipboard: clipboard history panel (memory only, 25 items, sensitive clips skipped on Android 13+) and a "just copied" suggestion chip.
+- Emoji: categories with tabs, recently used, Turkic-world and common flags.
+- Every phone: key height capped by screen height (portrait/landscape), no full-screen landscape editor, wide-screen (tablet / unfolded) width limit, key labels ignore the font-size setting, rebuild on rotation/fold, bottom inset for Android 15 edge-to-edge.
+- Arabic → Latin ("⇄" button): conventional spelling is read with a dictionary-assisted matcher (also stem + suffix) and vowel-harmony rules (تورکجه → türkcə, آذربایجان → Azərbaycan, گلمک → gəlmək). The keyboard's own Arabic-script output is still converted letter by letter and stays exactly reversible. Unit tests added.
+- Tests: Latin row 1 legitimately has 12 keys (row-length test fixed); hamza is dropped on purpose (key test fixed). The web page still uses the older converter.
+
 ## 0.9.2 — Final icon: T from keys, blue
 - Launcher icon: the letter T built from keyboard keys (white, one amber key) on a blue background; monochrome layer matches.
 - Setup screen palette switched from turquoise to the same blue so the app and icon match.

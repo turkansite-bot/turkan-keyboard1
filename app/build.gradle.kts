@@ -11,8 +11,8 @@ android {
         applicationId = "com.turkanyazi.keyboard"
         minSdk = 24
         targetSdk = 35
-        versionCode = 17
-        versionName = "0.9.2"
+        versionCode = 18
+        versionName = "0.10.0"
     }
     buildTypes {
         release { isMinifyEnabled = false }

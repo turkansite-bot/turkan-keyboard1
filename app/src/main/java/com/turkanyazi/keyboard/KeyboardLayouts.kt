@@ -61,4 +61,35 @@ object KeyboardLayouts {
         listOf(0x1F621, 0x1F631, 0x1F44D, 0x1F44E, 0x1F44F, 0x1F64F, 0x1F4AA, 0x1F91D),
         listOf(0x1F499, 0x1F49A, 0x1F49B, 0x1F9E1, 0x1F525, 0x1F389, 0x1F31F, 0x1F339)
     ).map { fromCodePoints(it) }
+
+    private fun cps(vararg ranges: IntRange): List<String> =
+        ranges.flatMap { r -> r.toList() }.map { String(Character.toChars(it)) }
+
+    private fun flag(a: Char, b: Char): String =
+        String(Character.toChars(0x1F1E6 + (a - 'A'))) + String(Character.toChars(0x1F1E6 + (b - 'A')))
+
+    /**
+     * Emoji panel categories (tab icon to emoji). Only widely supported emoji (Unicode 9 and older,
+     * plus flags) so that they render on older phones too.
+     */
+    val emojiCategories: List<Pair<String, List<String>>> = listOf(
+        "\uD83D\uDE00" to cps(0x1F600..0x1F637, 0x1F641..0x1F644, 0x1F910..0x1F915, 0x1F917, 0x1F920..0x1F925, 0x1F927),
+        "\uD83D\uDC4B" to cps(0x1F44A..0x1F450, 0x1F64C, 0x1F64F, 0x1F4AA, 0x1F918, 0x1F91D, 0x1F91E, 0x1F440..0x1F445),
+        "\uD83D\uDC99" to cps(
+            0x1F493..0x1F49F, 0x1F4A2, 0x1F4A5, 0x1F4AB, 0x1F4AF, 0x1F525, 0x2728, 0x2B50, 0x1F31F,
+            0x1F389, 0x1F38A, 0x1F381, 0x1F3C6, 0x1F451, 0x1F48E
+        ),
+        "\uD83D\uDC31" to cps(0x1F400..0x1F43E, 0x1F331..0x1F344),
+        "\uD83C\uDF54" to cps(0x1F345..0x1F37C),
+        "\u26BD" to cps(0x26BD, 0x26BE, 0x1F3A0..0x1F3CA, 0x1F3E0..0x1F3F0, 0x1F680..0x1F6A4),
+        "\uD83D\uDCA1" to cps(
+            0x1F4A1, 0x1F4B0, 0x1F4B3, 0x1F4BB, 0x1F4BC, 0x1F4C5, 0x1F4CC, 0x1F4CE, 0x1F4D6..0x1F4DA,
+            0x1F4DD, 0x1F4E2, 0x1F4F1..0x1F4F7, 0x1F50D, 0x1F511, 0x1F512, 0x1F514, 0x1F527, 0x1F528
+        ),
+        "\uD83C\uDDE6\uD83C\uDDFF" to listOf(
+            flag('A', 'Z'), flag('T', 'R'), flag('I', 'R'), flag('K', 'Z'), flag('U', 'Z'), flag('T', 'M'),
+            flag('K', 'G'), flag('G', 'E'), flag('R', 'U'), flag('U', 'S'), flag('G', 'B'), flag('D', 'E'),
+            flag('F', 'R'), flag('I', 'T'), flag('E', 'S'), flag('C', 'N'), flag('J', 'P'), flag('I', 'N')
+        )
+    )
 }

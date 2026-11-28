@@ -68,6 +68,11 @@ class Suggester(
     @Volatile
     private var dictionary: Dictionary? = null
 
+    /** The bundled words indexed for reading conventional Arabic-script spelling (null until loaded). */
+    @Volatile
+    var lexicon: ArabicLexicon? = null
+        private set
+
     init {
         loadLearned()
     }
@@ -105,6 +110,7 @@ class Suggester(
             arabic.add(Entry(a.lowercase(az), a, rank))
             rank++
         }
+        lexicon = ArabicLexicon(words)
         val byLower = compareBy<Entry> { it.lower }
         dictionary = Dictionary(
             latin.sortedWith(byLower).toTypedArray(),

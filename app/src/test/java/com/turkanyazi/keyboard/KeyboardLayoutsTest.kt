@@ -29,7 +29,7 @@ class KeyboardLayoutsTest {
 
     @Test fun rowsFitOnAPhoneScreen() {
         for (row in KeyboardLayouts.latinRows + KeyboardLayouts.arabicRows + KeyboardLayouts.orkhonRows + KeyboardLayouts.symbolRows) {
-            assertTrue("Row too long: $row", row.size <= 11)
+            assertTrue("Row too long: $row", row.size <= 12)
         }
         for (row in KeyboardLayouts.emojiRows) assertTrue(row.size <= 8)
     }
@@ -46,5 +46,18 @@ class KeyboardLayoutsTest {
 
     @Test fun glyphsKeepsSurrogatePairsTogether() {
         assertEquals(2, KeyboardLayouts.glyphs("a\uD83D\uDE00").size)
+    }
+
+    @Test fun emojiCategoriesAreNotEmptyAndHaveNoDuplicates() {
+        assertTrue(KeyboardLayouts.emojiCategories.size >= 6)
+        for ((icon, list) in KeyboardLayouts.emojiCategories) {
+            assertTrue("Empty emoji category $icon", list.isNotEmpty())
+            assertEquals("Duplicates in category $icon", list.size, list.toSet().size)
+        }
+    }
+
+    @Test fun flagsAreTwoRegionalIndicators() {
+        val az = KeyboardLayouts.emojiCategories.last().second.first()
+        assertEquals("\uD83C\uDDE6\uD83C\uDDFF", az)
     }
 }

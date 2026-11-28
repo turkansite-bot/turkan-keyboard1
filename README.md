@@ -1,6 +1,6 @@
 # TÜRKAN Klaviatura — Azərbaycan türkcəsi klaviaturası (Android)
 
-Latın + ərəb əlifbası + Orxon yazısı klaviaturası; simvol və emoji qatı, söz təklifi, seçilmiş mətndə yazı çevirmə və Orxon ad çeviricisi. İnternet icazəsi yoxdur. Cari versiya: **0.9.2**
+Latın + ərəb əlifbası + Orxon yazısı klaviaturası; simvol və emoji qatı, söz təklifi, seçilmiş mətndə yazı çevirmə və Orxon ad çeviricisi. İnternet icazəsi yoxdur. Cari versiya: **0.10.0**
 
 ## APK-nı GitHub Actions ilə qurmaq (Android Studio olmadan)
 1. GitHub-da repo yarat və bu qovluğun **içindəkiləri** (qovluğun özünü yox) repo kökünə yüklə: `app/`, `.github/`, `gradlew` və s. birbaşa kökdə olmalıdır, yoxsa Actions işləməz.
@@ -23,6 +23,10 @@ Terminaldan: `./gradlew testDebugUnitTest assembleDebug` (Windows-da `gradlew.ba
 - Üç düzülüş: Latın (Türkcə), ərəb əlifbası (تورکجه), Orxon; simvol qatı və emoji.
 - 🌐 düyməsi klaviatura dəyişmək üçün (uzun basma: klaviatura seçicisi).
 - Təklif sırası: sözün tamamlanması, təxmini düzəliş, növbəti söz; ⇄ (Türkcə ↔ تورکجه, Orxon ← Türkcə) və Ork düymələri.
+- Sürətli yazı: düymələr barmaq toxunan an işləyir, redaktor yazı arasında gözlənilmir, təkliflər arxa fonda hesablanır; Shift ikiqat toxunuşla Caps Lock; avtomatik böyük hərf; ikiqat boşluq = nöqtə; boşluq düyməsini sürüşdürməklə kursoru hərəkət etdir.
+- Mübadilə buferi paneli (📋) və təzə kopyalanmış mətn təklifi; kateqoriyalı emoji paneli (son işlədilənlər, bayraqlar daxil).
+- Hər telefona uyğunlaşma: ekran hündürlüyünə və en-ə görə düymə ölçüsü, üfüqi rejim, planşet və qatlanan ekran, Android 15 naviqasiya zolağı.
+- Ərəb əlifbasından Latına: gündəlik yazılış (saitsiz sözlər, ه، و، ی) lüğət və səs uyğunluğu qaydaları ilə oxunur; ع → ə, ء buraxılır.
 - Ayarlar (tema, rəng, ölçü, ilkin düzülüş, interfeys yazısı) klaviatura növbəti dəfə açılanda tətbiq olunur.
 - ع hərfi Türkcəyə «ə» kimi, ء isə buraxılmaqla çevrilir (təxmini qayda; yerli yazıçı yoxlamalıdır).
 
