@@ -64,6 +64,22 @@ class MainActivity : Activity() {
     private lateinit var step1: StepViews
     private lateinit var step2: StepViews
 
+    private fun accentHex(name: String): String = when (name) {
+        "green" -> "#21865B"
+        "purple" -> "#7952B3"
+        "orange" -> "#D97724"
+        "pink" -> "#C64F83"
+        "red" -> "#D93636"
+        else -> "#3D6DF2"
+    }
+
+    private fun mix(a: Int, b: Int, t: Float): Int {
+        val r = (Color.red(a) * (1 - t) + Color.red(b) * t).toInt()
+        val g = (Color.green(a) * (1 - t) + Color.green(b) * t).toInt()
+        val bl = (Color.blue(a) * (1 - t) + Color.blue(b) * t).toInt()
+        return Color.rgb(r, g, bl)
+    }
+
     private fun initColors() {
         night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         cBg = Color.parseColor(if (night) "#121316" else "#F5F7F8")
@@ -71,9 +87,10 @@ class MainActivity : Activity() {
         cText = Color.parseColor(if (night) "#ECEEF1" else "#16181D")
         cSub = Color.parseColor(if (night) "#98A0AB" else "#667085")
         cField = Color.parseColor(if (night) "#272A31" else "#EEF1F3")
-        cPrimary = Color.parseColor("#3D6DF2")
-        cPrimaryText = Color.parseColor(if (night) "#9DB6FF" else "#2F5BE0")
-        cPrimarySoft = Color.parseColor(if (night) "#1F2B57" else "#E4EBFF")
+        // The whole screen follows the keyboard's accent colour (blue, green, purple, orange, pink, red).
+        cPrimary = Color.parseColor(accentHex(sAccent))
+        cPrimaryText = if (night) mix(cPrimary, Color.WHITE, 0.45f) else mix(cPrimary, Color.BLACK, 0.12f)
+        cPrimarySoft = if (night) mix(cPrimary, cCard, 0.78f) else mix(cPrimary, Color.WHITE, 0.86f)
         cOk = Color.parseColor("#1F9D61")
         cOff = Color.parseColor(if (night) "#454B55" else "#C9CFD6")
     }
@@ -245,7 +262,7 @@ class MainActivity : Activity() {
 
     private fun swatches(): LinearLayout {
         val colors = listOf("blue" to "#3D6DF2", "green" to "#21865B", "purple" to "#7952B3",
-            "orange" to "#D97724", "pink" to "#C64F83")
+            "orange" to "#D97724", "pink" to "#C64F83", "red" to "#D93636")
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
         val dots = ArrayList<View>()
@@ -259,12 +276,12 @@ class MainActivity : Activity() {
             val d = View(this)
             d.setOnClickListener {
                 sAccent = colors[i].first
-                paint(sAccent)
                 persist()
+                recreate() // the whole screen takes the new colour
             }
             dots.add(d)
-            val p = LinearLayout.LayoutParams(dp(38), dp(38))
-            p.marginEnd = dp(12)
+            val p = LinearLayout.LayoutParams(dp(36), dp(36))
+            p.marginEnd = dp(10)
             row.addView(d, p)
         }
         paint(sAccent)
@@ -335,8 +352,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         arUi = KeyboardPreferences.uiArabic(this)
-        initColors()
         loadState()
+        initColors()
         val orkhonFont: Typeface? = try {
             Typeface.createFromAsset(assets, "fonts/NotoSansOldTurkic-Regular.ttf")
         } catch (e: Exception) {
@@ -422,6 +439,10 @@ class MainActivity : Activity() {
         set.addView(switchRow(tr("Qaranlıq tema", "قارانلیق تم"), sDark) { sDark = it; persist() })
         set.addView(divider())
         set.addView(switchRow(tr("Söz təklifləri", "سؤز تکلیفلری"), sSuggestions) { sSuggestions = it; persist() })
+        set.addView(divider())
+        set.addView(switchRow(tr("Titrəmə", "تیترمه"), KeyboardPreferences.haptic(this)) { KeyboardPreferences.setHaptic(this, it) })
+        set.addView(divider())
+        set.addView(switchRow(tr("Düymə səsi", "دوگمه سسی"), KeyboardPreferences.sound(this)) { KeyboardPreferences.setSound(this, it) })
         set.addView(divider())
         set.addView(switchRow(tr("Orxon üçün xüsusi şrift (quraşdırılıbsa)", "اورخون اوچون خوصوصی فونت (قورولوبسا)"), sFont) { sFont = it; persist() })
         set.addView(divider())

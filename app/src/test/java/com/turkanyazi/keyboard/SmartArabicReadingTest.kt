@@ -57,4 +57,10 @@ class SmartArabicReadingTest {
         assertEquals("\u0259mr", ScriptConverter.arabicToLatin("\u0639\u0645\u0631"))
         assertEquals("cz", ScriptConverter.arabicToLatin("\u062C\u0632\u0621"))
     }
+
+    @Test fun madaAlefIsAAndPlainInitialAlefIsSchwa() {
+        assertEquals("ana", read("\u0622\u0646\u0627"))
+        assertEquals("\u0259l", ScriptConverter.arabicToLatinSmart("\u0627\u0644"))
+        assertEquals("el", ScriptConverter.arabicToLatinSmart("\u0627\u0626\u0644"))
+    }
 }

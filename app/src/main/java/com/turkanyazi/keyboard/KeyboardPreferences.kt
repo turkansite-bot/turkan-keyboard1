@@ -13,6 +13,8 @@ object KeyboardPreferences {
     private const val KEY_DEFAULT_MODE = "default_mode"
     private const val KEY_ORKHON_FONT = "orkhon_font"
     private const val KEY_UI_SCRIPT = "ui_script"
+    private const val KEY_HAPTIC = "haptic"
+    private const val KEY_SOUND = "sound"
 
     fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     fun dark(context: Context) = prefs(context).getBoolean(KEY_THEME, true)
@@ -23,6 +25,11 @@ object KeyboardPreferences {
     fun suggestions(context: Context) = prefs(context).getBoolean(KEY_SUGGESTIONS, true)
     fun defaultMode(context: Context) = prefs(context).getString(KEY_DEFAULT_MODE, "LATIN") ?: "LATIN"
     fun orkhonFont(context: Context) = prefs(context).getBoolean(KEY_ORKHON_FONT, true)
+
+    fun haptic(context: Context) = prefs(context).getBoolean(KEY_HAPTIC, true)
+    fun sound(context: Context) = prefs(context).getBoolean(KEY_SOUND, false)
+    fun setHaptic(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_HAPTIC, on).apply()
+    fun setSound(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_SOUND, on).apply()
 
     /** Script of the setup-screen text: "ARABIC" (default) or "LATIN". */
     fun uiArabic(context: Context) = (prefs(context).getString(KEY_UI_SCRIPT, "ARABIC") ?: "ARABIC") == "ARABIC"

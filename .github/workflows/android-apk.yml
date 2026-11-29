@@ -39,7 +39,24 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleDebug 2>&1 | tee build.log
+
+      - name: Show why the build failed
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo '### Build errors'
+            echo '```'
+            grep -E '^e: |error:|What went wrong|Execution failed|Could not' -A3 build.log | head -80 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^e: ' build.log | head -10 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done || true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -51,7 +68,24 @@ jobs:
 
       - name: Run unit tests
         continue-on-error: true
-        run: gradle --no-daemon testDebugUnitTest
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon testDebugUnitTest 2>&1 | tee test.log
+
+      - name: Show failing unit tests
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '### Failing unit tests'
+            echo '```'
+            grep -E ' FAILED|AssertionError|expected:' test.log | head -60 || echo 'none'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -E ' FAILED' test.log | head -10 | while IFS= read -r line; do
+            echo "::warning::${line}"
+          done || true
 
       - name: Upload test reports
         if: always()

@@ -62,8 +62,17 @@ object KeyboardLayouts {
         listOf(0x1F499, 0x1F49A, 0x1F49B, 0x1F9E1, 0x1F525, 0x1F389, 0x1F31F, 0x1F339)
     ).map { fromCodePoints(it) }
 
-    private fun cps(vararg ranges: IntRange): List<String> =
-        ranges.flatMap { r -> r.toList() }.map { String(Character.toChars(it)) }
+    /** Code points given as single numbers or ranges (0x1F600..0x1F637) -> one string per emoji. */
+    private fun cps(vararg parts: Any): List<String> {
+        val points = ArrayList<Int>()
+        for (p in parts) {
+            when (p) {
+                is IntRange -> points.addAll(p.toList())
+                is Int -> points.add(p)
+            }
+        }
+        return points.map { String(Character.toChars(it)) }
+    }
 
     private fun flag(a: Char, b: Char): String =
         String(Character.toChars(0x1F1E6 + (a - 'A'))) + String(Character.toChars(0x1F1E6 + (b - 'A')))

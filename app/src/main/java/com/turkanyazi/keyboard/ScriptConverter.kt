@@ -90,10 +90,10 @@ object ScriptConverter {
 
     /** Letters that only the project profile (the keyboard's own output) uses: ە ى ۇ ۆ ۋ. */
     private const val PROFILE_ONLY = "\u06D5\u0649\u06C7\u06C6\u06CB"
-    private const val BACK_LETTERS = "\u0642\u063A\u0627\u06C7"
+    private const val BACK_LETTERS = "\u0642\u063A\u0627\u0622\u06C7"
     private const val FRONT_LETTERS = "\u06D5\u06A9\u06AF\u06C6\u0624\u0626"
     private const val CARRIER_NEXT = "\u0626\u06CC\u0648\u0624\u06C6\u06C7\u06D5\u0647"
-    private const val VOWEL_LETTERS = "\u0627\u0647\u06D5\u0626\u0639\u0624\u06C6\u06C7\u06CC\u0648"
+    private const val VOWEL_LETTERS = "\u0627\u0622\u0647\u06D5\u0626\u0639\u0624\u06C6\u06C7\u06CC\u0648"
 
     /**
      * Arabic script -> Latin that also understands everyday spelling (vowels often unwritten,
@@ -132,7 +132,7 @@ object ScriptConverter {
                 when (c) {
                     '\u0643', '\u06AA' -> '\u06A9'
                     '\u064A', '\u06D0', '\u06CE', '\u0649' -> '\u06CC'
-                    '\u0622', '\u0623', '\u0625', '\u0671' -> '\u0627'
+                    '\u0623', '\u0625', '\u0671' -> '\u0627'
                     '\u06C0', '\u06C1', '\u06BE', '\u0629' -> '\u0647'
                     else -> c
                 }
@@ -181,7 +181,7 @@ object ScriptConverter {
         var back = 0
         var front = 0
         for (i in 0 until n) {
-            if (BACK_LETTERS.indexOf(t[i]) >= 0 && !(i == 0 && carrier)) back++
+            if (BACK_LETTERS.indexOf(t[i]) >= 0 && !(i == 0 && t[i] == '\u0627' && n > 1)) back++
             if (FRONT_LETTERS.indexOf(t[i]) >= 0) front++
         }
         if (n > 1 && t[n - 1] == '\u0647') front++
@@ -198,10 +198,18 @@ object ScriptConverter {
             if (isVowelLetter(c)) anyVowelLetter = true
             if (isLetterChar(c)) letters++
             when (c) {
-                '\u0627' -> if (!(i == 0 && next != '\u0000' && CARRIER_NEXT.indexOf(next) >= 0)) {
+                // ا: before another vowel letter it only carries that vowel (ائ = e, ای = i, او = o/u);
+                // a word-initial ا in front of a consonant is ə (ال = əl); elsewhere it is a. آ is always a.
+                '\u0627' -> if (i == 0 && next != '\u0000' && CARRIER_NEXT.indexOf(next) >= 0) {
+                    // carrier: nothing to write
+                } else if (i == 0 && n > 1) {
+                    out.append('\u0259')
+                    firstVowel = false
+                } else {
                     out.append('a')
                     firstVowel = false
                 }
+                '\u0622' -> { out.append('a'); firstVowel = false }
                 '\u06CC' -> if ((i == 0 || isVowelLetter(prev)) && next != '\u0000' && isVowelLetter(next) && next != '\u06CC') {
                     out.append('y')
                 } else {

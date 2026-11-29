@@ -1,6 +1,6 @@
 # TÜRKAN Klaviatura — Azərbaycan türkcəsi klaviaturası (Android)
 
-Latın + ərəb əlifbası + Orxon yazısı klaviaturası; simvol və emoji qatı, söz təklifi, seçilmiş mətndə yazı çevirmə və Orxon ad çeviricisi. İnternet icazəsi yoxdur. Cari versiya: **0.10.0**
+Latın + ərəb əlifbası + Orxon yazısı klaviaturası; simvol və emoji qatı, söz təklifi, seçilmiş mətndə yazı çevirmə və Orxon ad çeviricisi. İnternet icazəsi yoxdur. Cari versiya: **0.11.0**
 
 ## APK-nı GitHub Actions ilə qurmaq (Android Studio olmadan)
 1. GitHub-da repo yarat və bu qovluğun **içindəkiləri** (qovluğun özünü yox) repo kökünə yüklə: `app/`, `.github/`, `gradlew` və s. birbaşa kökdə olmalıdır, yoxsa Actions işləməz.

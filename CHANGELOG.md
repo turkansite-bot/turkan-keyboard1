@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.11.0 — Red theme, long-press alternates, number pad, better clipboard
+- Red accent added; the whole setup screen now follows the chosen accent colour.
+- Long press on Arabic-layout letters shows their other forms in the top strip (ا → آ ە ئ أ, ی → ي ى ئ, و → ۇ ۆ ۋ ؤ, ه → ە ھ ة, ک → ك) and on the "." key punctuation; tap one to replace the letter.
+- Reading Arabic script: آ is always a; a word-initial ا before a consonant is ə (ال → əl); ا before another vowel letter is only a carrier (ائل → el). Dictionary matching understands both.
+- Number, phone and date fields get a number pad.
+- Clipboard: pin (saved on the device only for pinned items), delete per item, "clear" keeps pins.
+- Settings: vibration and key-sound switches. Layout switch label "Orxon" instead of "Ork".
+
+## 0.10.2 — Compile fix
+- KeyboardLayouts: the emoji helper now accepts single code points as well as ranges (the first CI build of 0.10.x failed there).
+
+## 0.10.1 — CI prints the real errors
+- Workflow now shows compiler errors (lines starting with `e:`) and failing unit tests as annotations and in the run summary, so a red build is readable without digging through logs.
+
 ## 0.10.0 — Speed, clipboard, emoji, every phone, better Arabic → Latin
 - Speed: keys fire on finger-down; no blocking editor reads per keystroke (current word tracked locally, re-read only after the cursor moved); suggestions computed on a background thread after a 40 ms pause; shift updates labels in place; every layer is built once and cached; backspace uses a DEL key event.
 - Typing helpers: Shift double-tap = Caps Lock, auto-capitalisation (when the field asks for it), double space = ". ", swipe on the space bar moves the cursor; space bar shows the current layout name.

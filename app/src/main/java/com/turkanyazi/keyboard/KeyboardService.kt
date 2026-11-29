@@ -9,6 +9,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.inputmethodservice.InputMethodService
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -42,7 +43,7 @@ import kotlin.math.abs
  */
 class KeyboardService : InputMethodService() {
 
-    private enum class Mode { LATIN, ARABIC, ORKHON, SYMBOLS, EMOJI, CLIPBOARD }
+    private enum class Mode { LATIN, ARABIC, ORKHON, SYMBOLS, EMOJI, CLIPBOARD, NUMBER }
 
     private val letterModes = listOf(Mode.LATIN, Mode.ARABIC, Mode.ORKHON)
 
@@ -58,6 +59,11 @@ class KeyboardService : InputMethodService() {
     private var privateField = false
     private var smartPunctuation = true
     private var autoCapEnabled = false
+    private var numericField = false
+    private var hapticOn = true
+    private var soundOn = false
+    private var altActive = false
+    private var audio: AudioManager? = null
 
     private var lightTheme = false
     private var keyColor = 0
@@ -109,6 +115,8 @@ class KeyboardService : InputMethodService() {
         } catch (e: Exception) {
             null
         }
+        audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        ClipboardHistory.setPinned(loadPins())
         try {
             clipboard = getSystemService(ClipboardManager::class.java)
             clipboard?.addPrimaryClipChangedListener(clipListener)
@@ -181,6 +189,7 @@ class KeyboardService : InputMethodService() {
             needSync = true
             scheduleRefresh()
         }
+        applyFieldMode()
         ui.postDelayed({ captureClip() }, 150)
     }
 
@@ -201,6 +210,7 @@ class KeyboardService : InputMethodService() {
                 variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
                 variation == InputType.TYPE_TEXT_VARIATION_URI)
         smartPunctuation = !privateField && !addressLike
+        numericField = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME
         autoCapEnabled = cls == InputType.TYPE_CLASS_TEXT && (t and (
             InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS)) != 0
         typedWord.setLength(0)
@@ -252,6 +262,7 @@ class KeyboardService : InputMethodService() {
                 "purple" -> "#7952B3"
                 "orange" -> "#D97724"
                 "pink" -> "#C64F83"
+                "red" -> "#D93636"
                 else -> "#3D6DF2"
             }
         )
@@ -276,6 +287,8 @@ class KeyboardService : InputMethodService() {
         letterSp = ((usable - 8f) / 12f * 0.6f).coerceIn(13f, 21f)
 
         suggestionsEnabled = KeyboardPreferences.suggestions(this)
+        hapticOn = KeyboardPreferences.haptic(this)
+        soundOn = KeyboardPreferences.sound(this)
         mode = when (KeyboardPreferences.defaultMode(this)) {
             "ARABIC" -> Mode.ARABIC
             "ORKHON" -> Mode.ORKHON
@@ -303,6 +316,11 @@ class KeyboardService : InputMethodService() {
         val lp = LinearLayout.LayoutParams(0, dp(heightDp), weight)
         lp.setMargins(dp(2), dp(2), dp(2), dp(2))
         addView(v, lp)
+    }
+
+    private fun feedback(v: View) {
+        if (hapticOn) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        if (soundOn) audio?.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, -1f)
     }
 
     private fun makeBg(color: Int): RippleDrawable {
@@ -336,24 +354,33 @@ class KeyboardService : InputMethodService() {
      * Acts on finger-down. With [repeat] it keeps firing while held (backspace). The click listener
      * only runs for accessibility services (TalkBack "activate"); real touches are consumed here.
      */
-    private fun pressable(b: Button, repeat: Boolean = false, action: () -> Unit): Button {
+    private fun pressable(
+        b: Button,
+        repeat: Boolean = false,
+        alternates: List<String>? = null,
+        base: String = "",
+        action: () -> Unit
+    ): Button {
         val repeater = object : Runnable {
             override fun run() {
                 action()
                 ui.postDelayed(this, 50)
             }
         }
+        val altRunner = Runnable { if (alternates != null) showAlternates(base, alternates) }
         b.setOnTouchListener { v, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     v.isPressed = true
-                    v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    feedback(v)
                     action()
                     if (repeat) ui.postDelayed(repeater, 380)
+                    if (alternates != null) ui.postDelayed(altRunner, 380)
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     v.isPressed = false
                     if (repeat) ui.removeCallbacks(repeater)
+                    if (alternates != null) ui.removeCallbacks(altRunner)
                 }
             }
             true
@@ -362,8 +389,10 @@ class KeyboardService : InputMethodService() {
         return b
     }
 
-    private fun key(label: String, sp: Float, color: Int, desc: String? = null, action: () -> Unit): Button =
-        pressable(keyButton(label, sp, color, desc), false, action)
+    private fun key(
+        label: String, sp: Float, color: Int, desc: String? = null,
+        alternates: List<String>? = null, base: String = "", action: () -> Unit
+    ): Button = pressable(keyButton(label, sp, color, desc), false, alternates, base, action)
 
     private fun spaceLabel(m: Mode): String = when (m) {
         Mode.LATIN -> "T\u00FCrkc\u0259"
@@ -375,7 +404,7 @@ class KeyboardService : InputMethodService() {
     private fun letterLabel(m: Mode): String = when (m) {
         Mode.LATIN -> "T\u00FCrkc\u0259"
         Mode.ARABIC -> "\u062A\u0648\u0631\u06A9\u062C\u0647"
-        Mode.ORKHON -> "Ork"
+        Mode.ORKHON -> "Orxon"
         else -> "ABC"
     }
 
@@ -418,6 +447,46 @@ class KeyboardService : InputMethodService() {
         suggestionRow.addKey(key("Ork", 13f, accentColor, "Convert to Old Turkic") { convertSelectionOrWord(true) }, 1f, suggestionHeight)
     }
 
+    /** Other forms of a key, shown in the top strip after a long press (tap one to replace the letter). */
+    private fun alternatesFor(g: String, m: Mode): List<String>? {
+        if (m == Mode.ARABIC) {
+            return when (g) {
+                "\u0627" -> listOf("\u0622", "\u06D5", "\u0626", "\u0623")
+                "\u06CC" -> listOf("\u064A", "\u0649", "\u0626")
+                "\u0648" -> listOf("\u06C7", "\u06C6", "\u06CB", "\u0624")
+                "\u0647" -> listOf("\u06D5", "\u06BE", "\u0629")
+                "\u06A9" -> listOf("\u0643")
+                else -> null
+            }
+        }
+        return null
+    }
+
+    private fun punctuationAlternates(m: Mode): List<String> =
+        if (m == Mode.ARABIC) listOf("\u060C", "\u061B", "\u061F", ":", "!", "\"", "\u00AB", "\u00BB")
+        else listOf(",", "!", "?", ":", ";", "'", "\"", "-")
+
+    private fun showAlternates(base: String, alts: List<String>) {
+        if (alts.isEmpty() || !::suggestionRow.isInitialized) return
+        altActive = true
+        suggestionRow.removeAllViews()
+        suggestionViews.clear()
+        for (a in alts) {
+            suggestionRow.addKey(key(a, 20f, accentColor) { replaceWithAlternate(base, a) }, 1f, suggestionHeight)
+        }
+    }
+
+    private fun replaceWithAlternate(base: String, alt: String) {
+        val ic = currentInputConnection ?: return
+        lastOwnEdit = SystemClock.uptimeMillis()
+        if (base.isNotEmpty()) {
+            ic.deleteSurroundingText(base.length, 0)
+            val n = typedWord.length
+            if (typedWord.endsWith(base)) typedWord.setLength(n - base.length)
+        }
+        typeText(alt)
+    }
+
     private fun setMode(m: Mode) {
         mode = m
         if (m in letterModes) letterMode = m
@@ -437,6 +506,7 @@ class KeyboardService : InputMethodService() {
     private fun buildPanel(m: Mode): LinearLayout = when (m) {
         Mode.SYMBOLS -> buildSymbolPanel()
         Mode.EMOJI -> buildEmojiPanel()
+        Mode.NUMBER -> buildNumberPanel()
         else -> buildLetterPanel(m)
     }
 
@@ -457,7 +527,7 @@ class KeyboardService : InputMethodService() {
                 val sp = if (m == Mode.ORKHON) 22f else letterSp
                 val b = keyButton(g, sp, keyColor)
                 b.tag = g
-                pressable(b) { typeText(if (m == Mode.LATIN) letterOutput(g) else g) }
+                pressable(b, false, alternatesFor(g, m), g) { typeText(if (m == Mode.LATIN) letterOutput(g) else g) }
                 if (m == Mode.ORKHON && KeyboardPreferences.orkhonFont(this)) orkhonTypeface?.let { b.typeface = it }
                 if (m == Mode.LATIN) letterKeys.add(b)
                 line.addKey(b, 1f, keyHeight)
@@ -491,12 +561,13 @@ class KeyboardService : InputMethodService() {
             line.addKey(key("ZWNJ", 10f, specialColor, "Zero width non-joiner") { typeText("\u200C") }, 1.2f)
         }
         line.addKey(spaceKey(spaceLabel(m)), if (m == Mode.ARABIC) 1.8f else 2.4f)
-        addTrailingKeys(line)
+        addTrailingKeys(line, m)
         return line
     }
 
-    private fun addTrailingKeys(line: LinearLayout) {
-        line.addKey(key(".", 18f, specialColor) { typeText(".") }, 1f)
+    private fun addTrailingKeys(line: LinearLayout, m: Mode? = null) {
+        val alts = if (m == null) null else punctuationAlternates(m)
+        line.addKey(key(".", 18f, specialColor, null, alts, ".") { typeText(".") }, 1f)
         line.addKey(pressable(keyButton("\u232B", 18f, specialColor, "Backspace"), true) { backspace() }, 1.3f)
         line.addKey(key("\u23CE", 18f, accentColor, "Enter") { enter() }, 1.3f)
     }
@@ -520,6 +591,33 @@ class KeyboardService : InputMethodService() {
         addTrailingKeys(bottom)
         panel.addView(bottom)
         return panel
+    }
+
+    private fun buildNumberPanel(): LinearLayout {
+        val panel = vertical()
+        val h = (keyHeight * 1.15f).toInt()
+        val rows = listOf(listOf("1", "2", "3", "-"), listOf("4", "5", "6", "."), listOf("7", "8", "9", "/"))
+        for (r in rows) {
+            val line = newLine()
+            for (g in r) line.addKey(key(g, 22f, keyColor) { typeText(g) }, 1f, h)
+            panel.addView(line)
+        }
+        val last = newLine()
+        last.addKey(key(letterLabel(letterMode), 11f, specialColor, "Letters") { setMode(letterMode) }, 1f, h)
+        last.addKey(key("+", 20f, specialColor) { typeText("+") }, 1f, h)
+        last.addKey(key("0", 22f, keyColor) { typeText("0") }, 1.6f, h)
+        last.addKey(key(",", 20f, specialColor) { typeText(",") }, 1f, h)
+        last.addKey(pressable(keyButton("\u232B", 20f, specialColor, "Backspace"), true) { backspace() }, 1f, h)
+        last.addKey(key("\u23CE", 20f, accentColor, "Enter") { enter() }, 1f, h)
+        panel.addView(last)
+        return panel
+    }
+
+    /** Number, phone and date fields get a number pad; everything else gets the letter keyboard back. */
+    private fun applyFieldMode() {
+        if (!::keysContainer.isInitialized) return
+        if (numericField && mode != Mode.NUMBER) setMode(Mode.NUMBER)
+        else if (!numericField && mode == Mode.NUMBER) setMode(letterMode)
     }
 
     private fun bottomForPanels(): LinearLayout {
@@ -566,7 +664,7 @@ class KeyboardService : InputMethodService() {
                 if (e != null) {
                     cell.text = e
                     cell.setOnClickListener {
-                        it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        feedback(it)
                         typeEmoji(e)
                     }
                 }
@@ -621,7 +719,7 @@ class KeyboardService : InputMethodService() {
         title.setPadding(dp(8), 0, dp(8), 0)
         head.addView(title, LinearLayout.LayoutParams(0, dp(digitHeight), 1f))
         val clear = key(if (ar) "\u062A\u0645\u06CC\u0632\u0644\u0647" else "T\u0259mizl\u0259", 13f, specialColor) {
-            ClipboardHistory.clear()
+            ClipboardHistory.clearUnpinned()
             renderKeys()
         }
         head.addKey(clear, 1.2f, digitHeight)
@@ -639,27 +737,9 @@ class KeyboardService : InputMethodService() {
             list.addView(hint)
         }
         for (clip in items) {
-            val tv = TextView(this)
-            tv.text = clip.trim().take(160)
-            tv.maxLines = 2
-            tv.ellipsize = TextUtils.TruncateAt.END
-            tv.setTextColor(textColor)
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
-            tv.setPadding(dp(12), dp(8), dp(12), dp(8))
-            tv.background = makeBg(keyColor)
-            tv.setOnClickListener {
-                it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                typeText(clip)
-                setMode(letterMode)
-            }
-            tv.setOnLongClickListener {
-                ClipboardHistory.remove(clip)
-                renderKeys()
-                true
-            }
             val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             lp.setMargins(dp(2), dp(2), dp(2), dp(2))
-            list.addView(tv, lp)
+            list.addView(clipRow(clip), lp)
         }
         val scroll = ScrollView(this)
         scroll.isVerticalScrollBarEnabled = false
@@ -667,6 +747,63 @@ class KeyboardService : InputMethodService() {
         panel.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(keyHeight * 3 + 12)))
         panel.addView(bottomForPanels())
         return panel
+    }
+
+    /** One clipboard entry: tap the text to paste it, pin keeps it (saved on the device), x removes it. */
+    private fun clipRow(clip: String): LinearLayout {
+        val row = newLine()
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.background = makeBg(keyColor)
+        val tv = TextView(this)
+        tv.text = clip.trim().take(160)
+        tv.maxLines = 2
+        tv.ellipsize = TextUtils.TruncateAt.END
+        tv.setTextColor(textColor)
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+        tv.setPadding(dp(12), dp(8), dp(8), dp(8))
+        tv.setOnClickListener {
+            feedback(it)
+            typeText(clip)
+            setMode(letterMode)
+        }
+        row.addView(tv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val pinned = ClipboardHistory.isPinned(clip)
+        val pin = TextView(this)
+        pin.text = "\uD83D\uDCCC"
+        pin.gravity = Gravity.CENTER
+        pin.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17f)
+        pin.alpha = if (pinned) 1f else 0.35f
+        pin.contentDescription = "Pin"
+        pin.setOnClickListener {
+            ClipboardHistory.togglePin(clip)
+            savePins()
+            renderKeys()
+        }
+        row.addView(pin, LinearLayout.LayoutParams(dp(40), dp(40)))
+        val del = TextView(this)
+        del.text = "\u2715"
+        del.gravity = Gravity.CENTER
+        del.setTextColor(textColor)
+        del.alpha = 0.7f
+        del.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
+        del.contentDescription = "Delete"
+        del.setOnClickListener {
+            ClipboardHistory.remove(clip)
+            savePins()
+            renderKeys()
+        }
+        row.addView(del, LinearLayout.LayoutParams(dp(40), dp(40)))
+        return row
+    }
+
+    private fun loadPins(): List<String> {
+        val raw = getSharedPreferences("turkan_pins", Context.MODE_PRIVATE).getString("p", "") ?: ""
+        return raw.split("\u0001").filter { it.isNotEmpty() }
+    }
+
+    private fun savePins() {
+        getSharedPreferences("turkan_pins", Context.MODE_PRIVATE).edit()
+            .putString("p", ClipboardHistory.pinnedList().joinToString("\u0001")).apply()
     }
 
     private fun captureClip() {
@@ -732,7 +869,7 @@ class KeyboardService : InputMethodService() {
                     lastX = e.x
                     moved = false
                     v.isPressed = true
-                    v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    feedback(v)
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.x - lastX
@@ -904,6 +1041,10 @@ class KeyboardService : InputMethodService() {
 
     private fun refreshNow() {
         if (!::suggestionRow.isInitialized) return
+        if (altActive) {
+            altActive = false
+            buildSuggestionRow()
+        }
         val enabled = suggestionsEnabled && !privateField && (mode == Mode.LATIN || mode == Mode.ARABIC)
         if (needSync && currentInputConnection != null) syncFromEditor()
         val generation = ++suggestGeneration

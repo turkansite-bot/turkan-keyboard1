@@ -34,4 +34,22 @@ class ClipboardHistoryTest {
         assertEquals("fresh", ClipboardHistory.recent(60_000, 30_000))
         assertNull(ClipboardHistory.recent(60_000, 90_000))
     }
+
+    @Test fun pinnedClipsComeFirstAndSurviveClearAndTrimming() {
+        ClipboardHistory.add("keep", 1)
+        ClipboardHistory.togglePin("keep")
+        for (i in 1..40) ClipboardHistory.add("c$i", i + 1L)
+        assertEquals("keep", ClipboardHistory.all().first())
+        assertEquals(25, ClipboardHistory.all().size)
+        ClipboardHistory.clearUnpinned()
+        assertEquals(listOf("keep"), ClipboardHistory.all())
+    }
+
+    @Test fun savedPinsAreRestored() {
+        ClipboardHistory.setPinned(listOf("a", "b"))
+        assertEquals(listOf("a", "b"), ClipboardHistory.pinnedList())
+        assertEquals(true, ClipboardHistory.isPinned("a"))
+        ClipboardHistory.remove("a")
+        assertEquals(false, ClipboardHistory.isPinned("a"))
+    }
 }

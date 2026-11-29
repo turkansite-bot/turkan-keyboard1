@@ -88,7 +88,7 @@ class ArabicLexicon(words: List<String>) {
             val skippable = isSkippable(pc)
             for (i in n downTo 0) {
                 var best = INF
-                if (i < n && matches(token[i], pc)) {
+                if (i < n && (matches(token[i], pc) || (i == 0 && token[0] == '\u0627' && pc == '\u06D5'))) {
                     val r = f[(i + 1) * w + (j + 1)]
                     if (r < INF) best = r - (if (token[i] == '\u0647' && pc == '\u06BE') 1 else 0)
                 }
@@ -122,6 +122,7 @@ class ArabicLexicon(words: List<String>) {
             '\u0648' -> pc == '\u0624' || pc == '\u06C7' || pc == '\u06C6' || pc == '\u06CB'
             '\u0626' -> pc == '\u0647' || pc == '\u06D5' || pc == '\u06CC' || pc == '\u0649'
             '\u0639' -> pc == '\u0627' || pc == '\u06D5' || pc == '\u0647'
+            '\u0622' -> pc == '\u0627'
             '\u0624', '\u06C6', '\u06C7' -> pc == '\u0648'
             else -> false
         }
