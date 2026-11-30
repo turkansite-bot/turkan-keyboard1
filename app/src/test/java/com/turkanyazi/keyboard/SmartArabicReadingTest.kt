@@ -1,6 +1,7 @@
 package com.turkanyazi.keyboard
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Conventional (everyday) Arabic-script spelling read back into Latin. Expected values were
@@ -62,5 +63,35 @@ class SmartArabicReadingTest {
         assertEquals("ana", read("\u0622\u0646\u0627"))
         assertEquals("\u0259l", ScriptConverter.arabicToLatinSmart("\u0627\u0644"))
         assertEquals("el", ScriptConverter.arabicToLatinSmart("\u0627\u0626\u0644"))
+    }
+
+    @Test fun missingShortVowelsAreRepairedInUnknownWords() {
+        // تسلا -> tesla (not tsla); written fatha / kasra / damma are honoured
+        assertEquals("tesla", ScriptConverter.arabicToLatinSmart("\u062A\u0633\u0644\u0627"))
+        assertEquals("tesla", ScriptConverter.arabicToLatinSmart("\u062A\u0650\u0633\u0644\u0627"))
+        assertEquals("g\u0259l", ScriptConverter.arabicToLatinSmart("\u06AF\u064E\u0644"))
+        assertEquals("qal", ScriptConverter.arabicToLatinSmart("\u0642\u064E\u0644"))
+        assertEquals("g\u00FCl", ScriptConverter.arabicToLatinSmart("\u06AF\u064F\u0644"))
+        // pl- is a legal start of a loanword, so no vowel is forced in
+        assertEquals("plan", ScriptConverter.arabicToLatinSmart("\u067E\u0644\u0627\u0646"))
+    }
+
+    @Test fun dictionaryWordsWinOverRules() {
+        val lex = ArabicLexicon(listOf("Tesla", "salam"))
+        assertEquals("Tesla", ScriptConverter.arabicToLatinSmart("\u062A\u0633\u0644\u0627", lex))
+        assertEquals("Tesla", ScriptConverter.arabicToLatinSmart("\u062A\u0650\u0633\u0644\u0627", lex))
+    }
+
+    @Test fun candidatesOfferOtherVowels() {
+        val c = ScriptConverter.readingCandidates("\u062A\u0633\u0644\u0627", null)
+        assertEquals("tesla", c.first())
+        assertTrue(c.contains("tisla"))
+    }
+
+    @Test fun savedReadingsWin() {
+        val word = "\u062A\u0633\u0644\u0627"
+        val saved = mapOf(ScriptConverter.readingKey(word) to "Tesla")
+        assertEquals("Tesla", ScriptConverter.arabicToLatinSmart(word, null, saved))
+        assertEquals("Tesla", ScriptConverter.readingCandidates(word, null, saved).first())
     }
 }

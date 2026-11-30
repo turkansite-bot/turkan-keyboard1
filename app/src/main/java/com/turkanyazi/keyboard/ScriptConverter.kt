@@ -83,25 +83,30 @@ object ScriptConverter {
     fun containsArabic(s: String): Boolean = s.any { isArabicScript(it) }
 
     /** Picks the direction from the text itself: Arabic-script text -> Latin, anything else -> Arabic. */
-    fun convertSmart(text: String, lexicon: ArabicLexicon? = null): String =
-        if (containsArabic(text)) arabicToLatinSmart(text, lexicon) else latinToArabic(text)
+    fun convertSmart(text: String, lexicon: ArabicLexicon? = null, personal: Map<String, String>? = null): String =
+        if (containsArabic(text)) arabicToLatinSmart(text, lexicon, personal) else latinToArabic(text)
 
     // ---------- reading conventionally spelled Arabic-script Turkic ----------
+    //
+    // Everyday Arabic-script Turkic does not write short vowels (تسلا = tesla, سن = sən), so the Latin
+    // reading cannot be computed from the letters alone. It is found in layers: the person's saved
+    // readings, the bundled + learned dictionary, a dictionary stem with an ordinary suffix, and finally
+    // vowel-harmony rules that also repair impossible consonant clusters. Fatha, kasra and damma are
+    // honoured when they are written.
 
     /** Letters that only the project profile (the keyboard's own output) uses: ە ى ۇ ۆ ۋ. */
     private const val PROFILE_ONLY = "\u06D5\u0649\u06C7\u06C6\u06CB"
     private const val BACK_LETTERS = "\u0642\u063A\u0627\u0622\u06C7"
     private const val FRONT_LETTERS = "\u06D5\u06A9\u06AF\u06C6\u0624\u0626"
     private const val CARRIER_NEXT = "\u0626\u06CC\u0648\u0624\u06C6\u06C7\u06D5\u0647"
-    private const val VOWEL_LETTERS = "\u0627\u0622\u0647\u06D5\u0626\u0639\u0624\u06C6\u06C7\u06CC\u0648"
+    private const val VOWEL_LETTERS = "\u0627\u0622\u0647\u06D5\u0626\u0639\u0624\u06C6\u06C7\u06CC\u0648\u064E\u0650\u064F"
+    private const val LATIN_VOWELS = "a\u0259e\u0131io\u00F6u\u00FC"
 
     /**
-     * Arabic script -> Latin that also understands everyday spelling (vowels often unwritten,
-     * ه for ə, و for o/u/ö/ü, ی for i/ı). Text that contains a profile-only letter is the keyboard's
-     * own output and is converted letter by letter (exactly reversible); otherwise each word is
-     * matched against [lexicon] (also stem + suffix) and falls back to vowel-harmony rules.
+     * Arabic script -> Latin that also understands everyday spelling. Text that contains a profile-only
+     * letter is the keyboard's own output and is converted letter by letter (exactly reversible).
      */
-    fun arabicToLatinSmart(text: String, lexicon: ArabicLexicon? = null): String {
+    fun arabicToLatinSmart(text: String, lexicon: ArabicLexicon? = null, personal: Map<String, String>? = null): String {
         if (text.any { PROFILE_ONLY.indexOf(it) >= 0 }) return arabicToLatin(text)
         val sb = StringBuilder(text.length)
         var i = 0
@@ -110,7 +115,7 @@ object ScriptConverter {
             if (isLetterChar(c)) {
                 var j = i
                 while (j < text.length && (isLetterChar(text[j]) || isIgnorable(text[j]))) j++
-                sb.append(smartToken(text.substring(i, j), lexicon))
+                sb.append(smartToken(text.substring(i, j), lexicon, personal))
                 i = j
             } else {
                 appendLatin(c, sb)
@@ -120,6 +125,24 @@ object ScriptConverter {
         return sb.toString()
     }
 
+    /** The key under which a corrected reading of this Arabic-script word is saved. */
+    fun readingKey(raw: String): String = normalizeToken(raw)
+
+    /**
+     * Possible Latin readings of one Arabic-script word, the one used for conversion first. The extra
+     * ones let the person pick the right vowels (tesla / tisla / təsla ...).
+     */
+    fun readingCandidates(raw: String, lexicon: ArabicLexicon?, personal: Map<String, String>? = null, limit: Int = 4): List<String> {
+        val token = normalizeToken(raw)
+        if (token.isEmpty()) return emptyList()
+        val out = LinkedHashSet<String>()
+        out.add(smartToken(raw, lexicon, personal))
+        if (lexicon != null) for (m in lexicon.top(token, 3)) out.add(m.word)
+        for (e in listOf(null, 'e', 'i', '\u0259', '\u0131', 'a')) out.add(ruleToken(token, null, e, false))
+        out.remove("")
+        return out.toList().take(limit)
+    }
+
     private fun isLetterChar(c: Char): Boolean = c.isLetter() && c.code in 0x0600..0x06FF
 
     private fun isIgnorable(c: Char): Boolean = c == '\u200C' || c == '\u200D' || ScriptTables.dropRanges.any { c in it }
@@ -127,6 +150,11 @@ object ScriptConverter {
     private fun normalizeToken(raw: String): String {
         val sb = StringBuilder(raw.length)
         for (c in raw) {
+            // fatha, kasra and damma carry a vowel and are kept; other marks are dropped
+            if (c == '\u064E' || c == '\u0650' || c == '\u064F') {
+                sb.append(c)
+                continue
+            }
             if (isIgnorable(c)) continue
             sb.append(
                 when (c) {
@@ -146,38 +174,77 @@ object ScriptConverter {
         return w.any { "a\u0131ouq".indexOf(it) >= 0 } && w.none { "e\u0259i\u00F6\u00FC".indexOf(it) >= 0 }
     }
 
-    private fun smartToken(raw: String, lexicon: ArabicLexicon?): String {
+    /** Dictionary reading: the whole word, or a dictionary stem followed by an ordinary suffix. */
+    private fun lexiconReading(token: String, lexicon: ArabicLexicon): String? {
+        val whole = lexicon.best(token)
+        var bestScore = whole?.score ?: Double.MAX_VALUE
+        var bestText: String? = whole?.word
+        var k = token.length - 1
+        while (k > 1) {
+            val stem = lexicon.best(token.substring(0, k))
+            if (stem != null) {
+                val candidate = stem.score + 4.0
+                if (candidate < bestScore) {
+                    bestScore = candidate
+                    bestText = stem.word + ruleToken(token.substring(k), isBackWord(stem.word), null, true)
+                }
+                break
+            }
+            k--
+        }
+        return bestText
+    }
+
+    private fun smartToken(raw: String, lexicon: ArabicLexicon?, personal: Map<String, String>?): String {
         val token = normalizeToken(raw)
         if (token.isEmpty()) return ""
-        if (lexicon != null) {
-            val whole = lexicon.best(token)
-            var bestScore = whole?.score ?: Double.MAX_VALUE
-            var bestText: String? = whole?.word
-            // A dictionary stem followed by an ordinary suffix (evdə, kitablar, gəlmək, ...).
-            var k = token.length - 1
-            while (k > 1) {
-                val stem = lexicon.best(token.substring(0, k))
-                if (stem != null) {
-                    val candidate = stem.score + 4.0
-                    if (candidate < bestScore) {
-                        bestScore = candidate
-                        bestText = stem.word + ruleToken(token.substring(k), isBackWord(stem.word))
-                    }
-                    break
-                }
-                k--
-            }
-            if (bestText != null) return bestText
-        }
-        return ruleToken(token, null)
+        personal?.get(token)?.let { return it }
+        if (lexicon != null) lexiconReading(token, lexicon)?.let { return it }
+        return ruleToken(token, null, null, false)
     }
 
     private fun isVowelLetter(c: Char): Boolean = VOWEL_LETTERS.indexOf(c) >= 0
 
-    /** Dictionary-free reading of one word with vowel harmony. [forceBack] overrides the detected harmony. */
-    private fun ruleToken(t: String, forceBack: Boolean?): String {
+    private fun isLatinVowel(c: Char): Boolean = LATIN_VOWELS.indexOf(c) >= 0
+
+    /** Initial consonant clusters that Turkic speakers keep in loanwords (tr-, pl-, st-, spr- ...). */
+    private fun allowedInitial(run: String): Boolean = when (run.length) {
+        2 -> "rlyv".indexOf(run[1]) >= 0 || ("s\u015F".indexOf(run[0]) >= 0 && "tpkqmnl".indexOf(run[1]) >= 0)
+        3 -> "s\u015F".indexOf(run[0]) >= 0 && "tpkq".indexOf(run[1]) >= 0 && "rl".indexOf(run[2]) >= 0
+        else -> false
+    }
+
+    /** Makes a vowelless reading pronounceable: tsla -> tesla, a run of 3+ consonants gets a vowel. */
+    private fun breakClusters(input: String, epenthetic: Char, suffix: Boolean): String {
+        var s = input
+        var j = 0
+        while (j < s.length && !isLatinVowel(s[j])) j++
+        if (!suffix && j >= 2 && !allowedInitial(s.substring(0, j))) {
+            s = s.substring(0, 1) + epenthetic + s.substring(1)
+        }
+        val out = StringBuilder()
+        var run = 0
+        for (ch in s) {
+            if (isLatinVowel(ch)) {
+                run = 0
+            } else {
+                run++
+                if (run >= 3) {
+                    out.append(epenthetic)
+                    run = 1
+                }
+            }
+            out.append(ch)
+        }
+        return out.toString()
+    }
+
+    /**
+     * Dictionary-free reading of one word with vowel harmony. [forceBack] overrides the detected
+     * harmony, [epenthetic] is the vowel put into impossible clusters, [suffix] marks the tail of a word.
+     */
+    private fun ruleToken(t: String, forceBack: Boolean?, epenthetic: Char?, suffix: Boolean): String {
         val n = t.length
-        val carrier = n > 1 && t[0] == '\u0627' && CARRIER_NEXT.indexOf(t[1]) >= 0
         var back = 0
         var front = 0
         for (i in 0 until n) {
@@ -233,6 +300,10 @@ object ScriptConverter {
                 '\u06C6' -> { out.append('\u00FC'); firstVowel = false }
                 '\u06C7' -> { out.append('u'); firstVowel = false }
                 '\u06D5' -> { out.append('\u0259'); firstVowel = false }
+                // written short vowels: fatha a/ə, kasra e, damma u/ü
+                '\u064E' -> { out.append(if (isBack) 'a' else '\u0259'); firstVowel = false }
+                '\u0650' -> { out.append('e'); firstVowel = false }
+                '\u064F' -> { out.append(if (isBack) 'u' else '\u00FC'); firstVowel = false }
                 else -> out.append(ScriptTables.arabicToLatin[c] ?: c.toString())
             }
         }
@@ -246,8 +317,9 @@ object ScriptConverter {
         if (n > 2 && isBack && t.endsWith("\u0645\u0642") && s.endsWith("mq")) s = s.dropLast(2) + "maq"
         // No vowel letter at all (سن، من): put one vowel after the first consonant.
         if (s.isNotEmpty() && !anyVowelLetter && letters >= 2) {
-            s = s.substring(0, 1) + (if (isBack) "\u0131" else "\u0259") + s.substring(1)
+            val v = epenthetic ?: (if (isBack) '\u0131' else '\u0259')
+            s = s.substring(0, 1) + v + s.substring(1)
         }
-        return s
+        return breakClusters(s, epenthetic ?: 'e', suffix)
     }
 }

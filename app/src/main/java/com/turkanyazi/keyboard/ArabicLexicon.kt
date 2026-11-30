@@ -55,26 +55,34 @@ class ArabicLexicon(words: List<String>) {
         return result
     }
 
-    private fun compute(token: String): Match? {
-        val n = token.length
-        if (n == 0 || n > MAX_TOKEN) return null
-        val scratch = IntArray((n + 1) * (longest + 1))
-        var bestScore = Double.MAX_VALUE
-        var bestWord: String? = null
+    private fun compute(token: String): Match? = collect(token, 1).firstOrNull()
+
+    /** The [n] best distinct dictionary words for a normalised token, best first. */
+    @Synchronized
+    fun top(token: String, n: Int): List<Match> = collect(stripCarrier(token), n)
+
+    private fun collect(token: String, n: Int): List<Match> {
+        val len = token.length
+        if (len == 0 || len > MAX_TOKEN) return emptyList()
+        val scratch = IntArray((len + 1) * (longest + 1))
+        val found = ArrayList<Match>()
         for (e in entries) {
             val m = e.profile.length
-            if (m < n) continue
+            if (m < len) continue
             val cost = align(token, e.profile, scratch)
             if (cost >= INF) continue
             val skipped = if (cost > 0) (cost + 99) / 100 else 0
             val hMatches = 100 * skipped - cost
-            val score = skipped * 3.0 + 0.25 * ln(e.rank + 1.0) - 4.0 * hMatches
-            if (score < bestScore) {
-                bestScore = score
-                bestWord = e.word
-            }
+            found.add(Match(e.word, skipped * 3.0 + 0.25 * ln(e.rank + 1.0) - 4.0 * hMatches))
         }
-        return if (bestWord == null) null else Match(bestWord, bestScore)
+        found.sortBy { it.score }
+        val seen = HashSet<String>()
+        val result = ArrayList<Match>()
+        for (f in found) {
+            if (seen.add(f.word)) result.add(f)
+            if (result.size >= n) break
+        }
+        return result
     }
 
     /** Minimum cost of lining [token] up with [prof]: 100 per skipped vowel, minus 1 per real-h match. */
@@ -123,6 +131,9 @@ class ArabicLexicon(words: List<String>) {
             '\u0626' -> pc == '\u0647' || pc == '\u06D5' || pc == '\u06CC' || pc == '\u0649'
             '\u0639' -> pc == '\u0627' || pc == '\u06D5' || pc == '\u0647'
             '\u0622' -> pc == '\u0627'
+            '\u064E' -> pc == '\u0627' || pc == '\u06D5'                    // fatha ~ a, ə
+            '\u0650' -> pc == '\u0647' || pc == '\u06CC' || pc == '\u0649'  // kasra ~ e, i, ı
+            '\u064F' -> pc == '\u0648' || pc == '\u0624' || pc == '\u06C7' || pc == '\u06C6' // damma ~ o, ö, u, ü
             '\u0624', '\u06C6', '\u06C7' -> pc == '\u0648'
             else -> false
         }

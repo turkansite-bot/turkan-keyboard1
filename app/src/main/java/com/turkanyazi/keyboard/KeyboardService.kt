@@ -63,7 +63,9 @@ class KeyboardService : InputMethodService() {
     private var hapticOn = true
     private var soundOn = false
     private var altActive = false
+    private var altShownAt = 0L
     private var audio: AudioManager? = null
+    private val personalReadings = HashMap<String, String>()
 
     private var lightTheme = false
     private var keyColor = 0
@@ -467,12 +469,20 @@ class KeyboardService : InputMethodService() {
         else listOf(",", "!", "?", ":", ";", "'", "\"", "-")
 
     private fun showAlternates(base: String, alts: List<String>) {
-        if (alts.isEmpty() || !::suggestionRow.isInitialized) return
+        showStrip(alts, 20f) { replaceWithAlternate(base, it) }
+    }
+
+    /** Fills the top strip with choices (a long-press popup or a list of readings); the next edit restores it. */
+    private fun showStrip(options: List<String>, sp: Float, onPick: (String) -> Unit) {
+        if (options.isEmpty() || !::suggestionRow.isInitialized) return
         altActive = true
+        altShownAt = SystemClock.uptimeMillis()
         suggestionRow.removeAllViews()
         suggestionViews.clear()
-        for (a in alts) {
-            suggestionRow.addKey(key(a, 20f, accentColor) { replaceWithAlternate(base, a) }, 1f, suggestionHeight)
+        for (o in options) {
+            // a lone combining mark (fatha, kasra, ...) is shown on a tatweel so that it is visible
+            val label = if (o.length == 1 && Character.getType(o[0]) == Character.NON_SPACING_MARK.toInt()) "\u0640" + o else o
+            suggestionRow.addKey(key(label, sp, accentColor) { onPick(o) }, 1f, suggestionHeight)
         }
     }
 
@@ -558,7 +568,8 @@ class KeyboardService : InputMethodService() {
         }
         line.addKey(key(comma, 18f, specialColor) { typeText(comma) }, 1f)
         if (m == Mode.ARABIC) {
-            line.addKey(key("ZWNJ", 10f, specialColor, "Zero width non-joiner") { typeText("\u200C") }, 1.2f)
+            line.addKey(key("ZWNJ", 10f, specialColor, "Zero width non-joiner",
+                listOf("\u064E", "\u0650", "\u064F", "\u0652", "\u0651"), "\u200C") { typeText("\u200C") }, 1.2f)
         }
         line.addKey(spaceKey(spaceLabel(m)), if (m == Mode.ARABIC) 1.8f else 2.4f)
         addTrailingKeys(line, m)
@@ -896,12 +907,15 @@ class KeyboardService : InputMethodService() {
 
     // ---------- typing ----------
 
+    private fun isWordChar(cp: Int): Boolean =
+        Character.isLetter(cp) || cp == 0x200C || Character.getType(cp) == Character.NON_SPACING_MARK.toInt()
+
     private fun isWordText(t: String): Boolean {
         if (t.isEmpty()) return false
         var i = 0
         while (i < t.length) {
             val cp = t.codePointAt(i)
-            if (!(Character.isLetter(cp) || cp == 0x200C)) return false
+            if (!isWordChar(cp)) return false
             i += Character.charCount(cp)
         }
         return true
@@ -1010,7 +1024,7 @@ class KeyboardService : InputMethodService() {
         var i = s.length
         while (i > 0) {
             val c = s.codePointBefore(i)
-            if (!(Character.isLetter(c) || c == 0x200C)) break
+            if (!isWordChar(c)) break
             i -= Character.charCount(c)
         }
         return s.substring(i)
@@ -1041,7 +1055,7 @@ class KeyboardService : InputMethodService() {
 
     private fun refreshNow() {
         if (!::suggestionRow.isInitialized) return
-        if (altActive) {
+        if (altActive && SystemClock.uptimeMillis() - altShownAt > 700) {
             altActive = false
             buildSuggestionRow()
         }
@@ -1116,9 +1130,32 @@ class KeyboardService : InputMethodService() {
 
     // ---------- conversion ----------
 
+    // ---------- conversion ----------
+
+    private fun loadReadings() {
+        personalReadings.clear()
+        val raw = getSharedPreferences("turkan_readings", Context.MODE_PRIVATE).getString("r", "") ?: ""
+        for (line in raw.split("\n")) {
+            val tab = line.indexOf('\t')
+            if (tab > 0) personalReadings[line.substring(0, tab)] = line.substring(tab + 1)
+        }
+    }
+
+    /** Remembers the Latin reading the person chose for an Arabic-script word (kept on the device). */
+    private fun rememberReading(arabicWord: String, latin: String) {
+        val key = ScriptConverter.readingKey(arabicWord)
+        if (key.isEmpty() || latin.isEmpty()) return
+        if (personalReadings.size > 3000) personalReadings.clear()
+        personalReadings[key] = latin
+        val text = personalReadings.entries.joinToString("\n") { it.key + "\t" + it.value }
+        getSharedPreferences("turkan_readings", Context.MODE_PRIVATE).edit().putString("r", text).apply()
+        if (!privateField) suggester.learn(latin, null)
+    }
+
     /** "⇄": Old Turkic -> Latin, otherwise Latin <-> Arabic script (reads everyday Arabic spelling). */
     private fun smartConvert(s: String): String =
-        if (OrkhonConverter.containsOrkhon(s)) OrkhonConverter.toLatin(s) else ScriptConverter.convertSmart(s, suggester.lexicon)
+        if (OrkhonConverter.containsOrkhon(s)) OrkhonConverter.toLatin(s)
+        else ScriptConverter.convertSmart(s, suggester.lexiconWithLearned() ?: suggester.lexicon, personalReadings)
 
     private fun currentWordBefore(): String? {
         val before = currentInputConnection?.getTextBeforeCursor(80, 0)?.toString() ?: return null
@@ -1126,9 +1163,25 @@ class KeyboardService : InputMethodService() {
         return if (w.isEmpty()) null else w
     }
 
+    /** Offers the other possible readings of the word just converted; picking one corrects and remembers it. */
+    private fun showReadings(arabicWord: String, current: String, candidates: List<String>) {
+        showStrip(candidates, 15f) { picked ->
+            val ic = currentInputConnection
+            if (ic != null) {
+                lastOwnEdit = SystemClock.uptimeMillis()
+                ic.deleteSurroundingText(current.length, 0)
+                ic.commitText(picked, 1)
+                rememberReading(arabicWord, picked)
+                needSync = true
+                scheduleRefresh()
+            }
+        }
+    }
+
     /** Converts the selected text, or the word before the cursor if nothing is selected. */
     private fun convertSelectionOrWord(toOrkhon: Boolean) {
         val ic = currentInputConnection ?: return
+        loadReadings()
         val convert: (String) -> String =
             if (toOrkhon) { s -> OrkhonConverter.convert(s) } else { s -> smartConvert(s) }
         lastOwnEdit = SystemClock.uptimeMillis()
@@ -1141,8 +1194,18 @@ class KeyboardService : InputMethodService() {
         }
         val w = currentWordBefore() ?: return
         ic.deleteSurroundingText(w.length, 0)
-        ic.commitText(convert(w), 1)
+        val converted = convert(w)
+        ic.commitText(converted, 1)
         needSync = true
+        if (!toOrkhon && ScriptConverter.containsArabic(w) && !OrkhonConverter.containsOrkhon(w)) {
+            val options = ScriptConverter.readingCandidates(
+                w, suggester.lexiconWithLearned() ?: suggester.lexicon, personalReadings
+            )
+            if (options.size > 1) {
+                showReadings(w, converted, options)
+                return // the strip stays until the next edit
+            }
+        }
         scheduleRefresh()
     }
 }

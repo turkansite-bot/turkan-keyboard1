@@ -73,6 +73,10 @@ class Suggester(
     var lexicon: ArabicLexicon? = null
         private set
 
+    private var baseWords: List<String> = emptyList()
+    private var combinedLexicon: ArabicLexicon? = null
+    private var combinedLearnedSize = -1
+
     init {
         loadLearned()
     }
@@ -111,6 +115,8 @@ class Suggester(
             rank++
         }
         lexicon = ArabicLexicon(words)
+        baseWords = words
+        combinedLexicon = null
         val byLower = compareBy<Entry> { it.lower }
         dictionary = Dictionary(
             latin.sortedWith(byLower).toTypedArray(),
@@ -251,6 +257,23 @@ class Suggester(
             learnedWords.clear()
             learnedBigrams.clear()
             store.clear()
+        }
+    }
+
+    /**
+     * The bundled dictionary plus the Latin words the person has typed (they rank first), so that a
+     * word typed in Latin once can later be recognised in its vowelless Arabic-script spelling.
+     */
+    fun lexiconWithLearned(): ArabicLexicon? {
+        val base = lexicon ?: return null
+        synchronized(lock) {
+            val size = learnedWords.size
+            if (combinedLexicon == null || size != combinedLearnedSize) {
+                val learned = learnedWords.entries.sortedByDescending { it.value }.take(3000).map { it.key }
+                combinedLexicon = if (learned.isEmpty()) base else ArabicLexicon(learned + baseWords)
+                combinedLearnedSize = size
+            }
+            return combinedLexicon
         }
     }
 

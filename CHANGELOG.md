@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0 — Short vowels in Arabic-script reading
+- Problem: everyday Arabic script does not write short vowels, so تسلا became "tsla". Now the reading is found in layers: saved readings → dictionary (bundled + the Latin words you typed) → dictionary stem + suffix → vowel-harmony rules that repair impossible consonant clusters (tsla → tesla; pl-, tr-, st- stay).
+- Fatha, kasra and damma are read when written (long press the ZWNJ key in the Arabic layout to type them): گَل = gəl, تِسلا = tesla, گُل = gül.
+- After ⇄ on a word, the top strip shows other possible readings (tesla / tisla / təsla ...); tapping one corrects the word and the keyboard remembers it (kept on the device; "Delete saved readings" in the app).
+- Dictionary grown to ~1,340 words: brands and technology, Iranian / Azerbaijani / Turkish / world places, names, common loanwords. Still a seed list that needs a native writer's review.
+- Latin words you type are indexed too, so a word typed once in Latin is recognised later in its vowelless Arabic spelling.
+
 ## 0.11.0 — Red theme, long-press alternates, number pad, better clipboard
 - Red accent added; the whole setup screen now follows the chosen accent colour.
 - Long press on Arabic-layout letters shows their other forms in the top strip (ا → آ ە ئ أ, ی → ي ى ئ, و → ۇ ۆ ۋ ؤ, ه → ە ھ ة, ک → ك) and on the "." key punctuation; tap one to replace the letter.

@@ -1,6 +1,6 @@
 # TÜRKAN Klaviatura — Azərbaycan türkcəsi klaviaturası (Android)
 
-Latın + ərəb əlifbası + Orxon yazısı klaviaturası; simvol və emoji qatı, söz təklifi, seçilmiş mətndə yazı çevirmə və Orxon ad çeviricisi. İnternet icazəsi yoxdur. Cari versiya: **0.11.0**
+Latın + ərəb əlifbası + Orxon yazısı klaviaturası; simvol və emoji qatı, söz təklifi, seçilmiş mətndə yazı çevirmə və Orxon ad çeviricisi. İnternet icazəsi yoxdur. Cari versiya: **0.12.0**
 
 ## APK-nı GitHub Actions ilə qurmaq (Android Studio olmadan)
 1. GitHub-da repo yarat və bu qovluğun **içindəkiləri** (qovluğun özünü yox) repo kökünə yüklə: `app/`, `.github/`, `gradlew` və s. birbaşa kökdə olmalıdır, yoxsa Actions işləməz.
@@ -26,7 +26,8 @@ Terminaldan: `./gradlew testDebugUnitTest assembleDebug` (Windows-da `gradlew.ba
 - Sürətli yazı: düymələr barmaq toxunan an işləyir, redaktor yazı arasında gözlənilmir, təkliflər arxa fonda hesablanır; Shift ikiqat toxunuşla Caps Lock; avtomatik böyük hərf; ikiqat boşluq = nöqtə; boşluq düyməsini sürüşdürməklə kursoru hərəkət etdir.
 - Mübadilə buferi paneli (📋) və təzə kopyalanmış mətn təklifi; kateqoriyalı emoji paneli (son işlədilənlər, bayraqlar daxil).
 - Hər telefona uyğunlaşma: ekran hündürlüyünə və en-ə görə düymə ölçüsü, üfüqi rejim, planşet və qatlanan ekran, Android 15 naviqasiya zolağı.
-- Ərəb əlifbasından Latına: gündəlik yazılış (saitsiz sözlər, ه، و، ی) lüğət və səs uyğunluğu qaydaları ilə oxunur; ع → ə, ء buraxılır.
+- Ərəb əlifbasından Latına: saitlər yazılmadığı üçün (تسلا = tesla) oxunuş qatlarla tapılır: yadda saxlanmış seçimləriniz → lüğət (yazdığınız sözlər də daxil) → kök + şəkilçi → səs uyğunluğu və mümkünsüz samit yığınlarına sait əlavəsi. Fəthə، kəsrə və zəmmə yazılıbsa nəzərə alınır (ZWNJ düyməsini uzun basın). ⇄-dən sonra yuxarıdakı zolaqda digər oxunuşlar görünür; birini seçsəniz düzəldilir və yadda qalır.
+- (köhnə qeyd) gündəlik yazılış (saitsiz sözlər, ه، و، ی) lüğət və səs uyğunluğu qaydaları ilə oxunur; ع → ə, ء buraxılır.
 - Ayarlar (tema, rəng, ölçü, ilkin düzülüş, interfeys yazısı) klaviatura növbəti dəfə açılanda tətbiq olunur.
 - ع hərfi Türkcəyə «ə» kimi, ء isə buraxılmaqla çevrilir (təxmini qayda; yerli yazıçı yoxlamalıdır).
 

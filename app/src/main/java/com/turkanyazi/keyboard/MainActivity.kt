@@ -485,6 +485,12 @@ class MainActivity : Activity() {
         }
         clear.layoutParams = lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 12)
         priv.addView(clear)
+        val clearReadings = pill(tr("Saxlanmış oxunuşları sil", "ساخلانمیش اوخونوشلاری سیل"), false) {
+            getSharedPreferences("turkan_readings", Context.MODE_PRIVATE).edit().clear().apply()
+            Toast.makeText(this, tr("Oxunuşlar silindi.", "اوخونوشلار سیلیندی."), Toast.LENGTH_SHORT).show()
+        }
+        clearReadings.layoutParams = lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 8)
+        priv.addView(clearReadings)
         col.addView(priv)
 
         val scroll = ScrollView(this)
